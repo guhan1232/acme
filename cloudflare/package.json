@@ -1,0 +1,16 @@
+{
+  "name": "acme-cloudflare-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:pages": "node scripts/build-pages.mjs",
+    "dev:worker": "wrangler dev --config wrangler.worker.jsonc",
+    "dev:pages": "npm run build:pages && wrangler pages dev dist",
+    "deploy:worker": "wrangler deploy --config wrangler.worker.jsonc",
+    "deploy:pages": "npm run build:pages && wrangler pages deploy dist --project-name acme-relay-pages"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.176.0"
+  }
+}

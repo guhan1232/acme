@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "acme-relay-worker",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-18",
+  "vars": {
+    "EXTRA_CA_ORIGINS": ""
+  }
+}

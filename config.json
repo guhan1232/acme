@@ -1,0 +1,12 @@
+{
+  "default_ca": "le-staging",
+  "providers": {
+    "le": "https://acme-v02.api.letsencrypt.org/directory",
+    "le-staging": "https://acme-staging-v02.api.letsencrypt.org/directory",
+    "zerossl": "https://acme.zerossl.com/v2/DV90",
+    "google": "https://dv.acme-v02.api.pki.goog/directory",
+    "litessl": "https://acme.litessl.com/acme/v2/directory",
+    "actalis": "https://acme-api.actalis.com/acme/directory"
+  },
+  "extra_targets": []
+}
