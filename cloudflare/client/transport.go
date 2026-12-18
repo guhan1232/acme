@@ -82,7 +82,13 @@ func isDirectoryRequest(target, relay *url.URL) bool {
 	if target.Path == "/directory" {
 		return true
 	}
-	return strings.HasPrefix(target.Path, "/acme/") && strings.HasSuffix(target.Path, "/directory")
+	if strings.HasPrefix(target.Path, "/acme/") && strings.HasSuffix(target.Path, "/directory") {
+		return true
+	}
+	if !strings.HasSuffix(target.Path, "/") && strings.Count(target.Path, "/") == 1 {
+		return target.Path != "/healthz" && target.Path != "/providers" && target.Path != "/relay"
+	}
+	return false
 }
 
 func parseRelayURL(raw string) (*url.URL, error) {

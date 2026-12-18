@@ -33,6 +33,12 @@ type gateway struct {
 	tunnels    chan struct{}
 }
 
+var reservedProviderNames = map[string]struct{}{
+	"directory": {},
+	"healthz":   {},
+	"providers": {},
+}
+
 func httpsURL(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" ||
@@ -65,6 +71,9 @@ func loadConfig(path string) (config, map[string]bool, error) {
 	targets := make(map[string]bool)
 	validName := regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,62}$")
 	for name, raw := range cfg.Providers {
+		if _, reserved := reservedProviderNames[name]; reserved {
+			return cfg, nil, fmt.Errorf("provider name %q is reserved", name)
+		}
 		u, valid := httpsURL(raw)
 		if !validName.MatchString(name) || !valid {
 			return cfg, nil, fmt.Errorf("invalid provider name or HTTPS directory for %q", name)
@@ -230,10 +239,13 @@ func (g *gateway) handler() http.Handler {
 	mux.HandleFunc("GET /acme/{ca}/directory", func(w http.ResponseWriter, r *http.Request) {
 		g.directory(w, r, r.PathValue("ca"))
 	})
+	mux.HandleFunc("GET /{ca}", func(w http.ResponseWriter, r *http.Request) {
+		g.directory(w, r, r.PathValue("ca"))
+	})
 	mux.HandleFunc("GET /providers", func(w http.ResponseWriter, _ *http.Request) {
 		paths := make(map[string]string, len(g.Providers))
 		for name := range g.Providers {
-			paths[name] = "/acme/" + name + "/directory"
+			paths[name] = "/" + name
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(config{DefaultCA: g.DefaultCA, Providers: paths})

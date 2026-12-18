@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test src/handler.test.mjs",
     "build:pages": "node scripts/build-pages.mjs",
     "dev:worker": "wrangler dev --config wrangler.worker.jsonc",
     "dev:pages": "npm run build:pages && wrangler pages dev dist",

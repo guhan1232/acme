@@ -7,6 +7,8 @@ const PROVIDERS = Object.freeze({
   actalis: "https://acme-api.actalis.com/acme/directory",
 });
 
+const RESERVED_PATHS = new Set(["", "healthz", "providers", "directory", "relay"]);
+
 const DEFAULT_CA = "le-staging";
 const MAX_DIRECTORY_BYTES = 1024 * 1024;
 const RELAY_TOKEN_HEADER = "x-acme-relay-token";
@@ -208,12 +210,38 @@ async function relayResponse(request, env) {
 export async function handleRequest(request, env, fallback) {
   const url = new URL(request.url);
 
+  if (request.method === "GET" && url.pathname === "/") {
+    return new Response(
+      `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ACME 聚合网关</title>
+  </head>
+  <body>
+    <main>
+      <h1>ACME 聚合网关</h1>
+      <p>服务正常。查看 <a href="/providers">/providers</a> 获取 CA 独立目录地址。</p>
+    </main>
+  </body>
+</html>`,
+      {
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
+    );
+  }
+
   if (request.method === "GET" && url.pathname === "/healthz") {
     return new Response(null, { status: 204 });
   }
   if (request.method === "GET" && url.pathname === "/providers") {
     const paths = Object.fromEntries(
-      Object.keys(PROVIDERS).map((name) => [name, `/acme/${name}/directory`]),
+      Object.keys(PROVIDERS).map((name) => [name, `/${name}`]),
     );
     return jsonResponse({ default_ca: DEFAULT_CA, providers: paths });
   }
@@ -224,6 +252,13 @@ export async function handleRequest(request, env, fallback) {
   const providerMatch = url.pathname.match(/^\/acme\/([a-z0-9][a-z0-9-]{0,62})\/directory$/);
   if (request.method === "GET" && providerMatch) {
     return directoryResponse(providerMatch[1]);
+  }
+  if (request.method === "GET" && !url.pathname.endsWith("/") &&
+      url.pathname.split("/").length === 2) {
+    const name = url.pathname.slice(1);
+    if (!RESERVED_PATHS.has(name) && PROVIDERS[name]) {
+      return directoryResponse(name);
+    }
   }
   if (url.pathname === "/relay" && request.method === "POST") {
     return relayResponse(request, env);

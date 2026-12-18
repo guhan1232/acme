@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +29,7 @@ func TestDirectoryPreservesUpstreamURLs(t *testing.T) {
 		client: upstream.Client(),
 	}
 	handler := g.handler()
-	for _, path := range []string{"/directory", "/acme/test/directory"} {
+	for _, path := range []string{"/directory", "/acme/test/directory", "/test"} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
 		if res.Code != http.StatusOK || res.Body.String() != directory {
@@ -37,6 +40,32 @@ func TestDirectoryPreservesUpstreamURLs(t *testing.T) {
 	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/acme/missing/directory", nil))
 	if res.Code != http.StatusNotFound {
 		t.Errorf("unknown CA: status %d", res.Code)
+	}
+
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/providers", nil))
+	if res.Code != http.StatusOK {
+		t.Fatalf("providers: status %d", res.Code)
+	}
+	var body struct {
+		Providers map[string]string `json:"providers"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Providers["test"] != "/test" {
+		t.Errorf("providers: got %q, want %q", body.Providers["test"], "/test")
+	}
+}
+
+func TestLoadConfigRejectsReservedProviderNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	const config = `{"default_ca":"directory","providers":{"directory":"https://ca.example/directory"}}`
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := loadConfig(path); err == nil {
+		t.Fatal("expected reserved provider name to be rejected")
 	}
 }
 

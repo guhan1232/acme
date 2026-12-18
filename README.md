@@ -1,6 +1,6 @@
 # ACME 聚合网关
 
-用一个域名提供多个 ACME CA 的目录。`/directory` 选择 `config.json` 中的 `default_ca`，`/acme/<名称>/directory` 固定 CA，`/providers` 返回可用地址。
+用一个域名提供多个 ACME CA 的目录。`/directory` 选择 `config.json` 中的 `default_ca`，`/<名称>` 是每个 CA 的独立短地址，旧的 `/acme/<名称>/directory` 仍兼容。`/providers` 返回可用短地址。
 
 | 名称 | CA |
 | --- | --- |
@@ -13,14 +13,14 @@
 
 添加 CA 时，在 `providers` 中填写名称和 HTTPS 目录 URL，重启服务即可。客户端续期时应使用原来的 CA 入口。切换签发 CA 时应为对应 CA 注册账户，按该 CA 的要求在客户端提供 EAB 凭据。
 
-LiteSSL 的网关入口是 `/acme/litessl/directory`。首次注册账户时，在 FreeSSL「证书自动化 → ACME 账户管理」获取 EAB KID 和 HMAC Key，再将它们填入 ACME 客户端。
+LiteSSL 的网关入口是 `https://acme.hanyuxin.cv/litessl`。首次注册账户时，在 FreeSSL「证书自动化 → ACME 账户管理」获取 EAB KID 和 HMAC Key，再将它们填入 ACME 客户端。
 
-Actalis 的网关入口是 `/acme/actalis/directory`。在 Actalis 客户区打开「Manage with ACME → ACME Credentials」，取对应证书方案的 Key ID 和 HMAC Key。
+Actalis 的网关入口是 `https://acme.hanyuxin.cv/actalis`。在 Actalis 客户区打开「Manage with ACME → ACME Credentials」，取对应证书方案的 Key ID 和 HMAC Key。
 
 LiteSSL 和 Actalis 的 EAB 凭据分别在客户端注册对应 CA 的账户时填写。以 Certbot 为例，在权限受限的客户端配置文件中填入对应的一组凭据。将地址换成你的网关域名和所选 CA 的目录，使用 Actalis 时将 `litessl` 改为 `actalis`。
 
 ```ini
-server = https://acme.example.com/acme/litessl/directory
+server = https://acme.hanyuxin.cv/litessl
 eab-kid = YOUR_EAB_KID
 eab-hmac-key = YOUR_EAB_HMAC_KEY
 ```
@@ -61,7 +61,7 @@ curl.exe -fsS http://127.0.0.1:8080/directory
 
 Linux 构建执行 `go build -trimpath -o acme-relay .`，启动执行 `./acme-relay -config config.json -listen :443 -tls-cert fullchain.pem -tls-key privkey.pem`。
 
-客户端将目录设为 `https://acme.example.com/directory`。固定使用正式 Let’s Encrypt 时设为 `https://acme.example.com/acme/le/directory`，并将示例域名替换为部署域名。CA 要求的账户及验证参数仍由客户端提供。
+客户端将目录设为 `https://acme.hanyuxin.cv/directory`。固定使用正式 Let’s Encrypt 时设为 `https://acme.hanyuxin.cv/le`。CA 要求的账户及验证参数仍由客户端提供。
 
 ## 通过网关中转签发流量
 
@@ -117,13 +117,13 @@ relay := &cloudflare.Transport{
     },
 }
 httpClient := &http.Client{Transport: relay}
-directoryURL := os.Getenv("ACME_RELAY_URL") + "/acme/litessl/directory"
+directoryURL := os.Getenv("ACME_RELAY_URL") + "/litessl"
 ```
 
 适配器包路径为 `acme-relay/cloudflare/client`，可在 Go 源码中用 `cloudflare` 名称导入。ACME 库需支持注入自定义 `http.Client` 或 `http.RoundTripper`，并使用原始 CA URL 生成 JWS 签名。只支持 `HTTPS_PROXY` 的 Certbot 等客户端不能直接使用 Cloudflare HTTP 转发端点，可继续使用上面的 Go CONNECT 网关。LiteSSL 和 Actalis 的 EAB 凭据只在客户端注册账户时配置，不要写入 Workers/Pages 代码或环境变量。
 
 Workers 入口还包含 Spectrum TCP `connect()` 处理器，可让兼容的 ACME 客户端继续使用标准 HTTPS 代理。部署 Worker 后，在 Cloudflare Dashboard 的 Spectrum 中创建 TCP Worker-origin 应用，将应用绑定到该 Worker。要使用 `HTTPS_PROXY=https://acme:<URL 编码后的转发密钥>@proxy.example.com:443`，Spectrum 必须启用 TLS edge termination，并让代理域名使用可供该功能使用的证书。Spectrum 关闭 TLS termination 时，CONNECT 代理认证信息会以明文到达边缘，不要用该方式承载代理密码。Spectrum 没有开启 TLS termination 时，请使用上面的 HTTP 转发适配器。Spectrum Worker-origin 目前为 Public Beta，且受账户套餐、区域和应用数量限制。
 
-Workers 的 HTTP 目录地址和 Spectrum TCP 代理可以使用不同域名。目录仍设为 `https://<Worker 域名>/acme/litessl/directory`，Spectrum 代理单独设为 `proxy.example.com:443`。Pages 仅提供 HTTP 转发，需要 ACME 客户端支持自定义 Go transport。
+Workers 的 HTTP 目录地址和 Spectrum TCP 代理可以使用不同域名。目录仍设为 `https://<Worker 域名>/litessl`，Spectrum 代理单独设为 `proxy.example.com:443`。Pages 仅提供 HTTP 转发，需要 ACME 客户端支持自定义 Go transport。
 
 HTTP-01、DNS-01 等域名验证仍由 CA 直接访问挑战地址或 DNS 记录。Workers/Pages 转发 ACME API 请求，不代理 CA 对申请域名的验证访问。
