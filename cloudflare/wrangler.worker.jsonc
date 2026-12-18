@@ -3,6 +3,10 @@
   "name": "acme-relay-worker",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "acme.hanyuxin.cv", "custom_domain": true }
+  ],
   "vars": {
     "EXTRA_CA_ORIGINS": ""
   }

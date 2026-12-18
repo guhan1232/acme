@@ -71,6 +71,8 @@ Linux 构建执行 `go build -trimpath -o acme-relay .`，启动执行 `./acme-r
 
 ## Cloudflare Workers 和 Pages
 
+Worker 统一入口为 `https://acme.hanyuxin.cv`。备用 Workers 地址为 `https://acme-relay-worker.3310169446.workers.dev`，Pages 地址为 `https://acme-relay-pages.pages.dev`。
+
 `cloudflare` 目录提供 Workers 和 Pages 两种部署入口，共用 CA 目录和受认证的 HTTP 转发实现。目录地址返回 CA 原始 JSON，账户、nonce、订单等端点继续使用 CA 的原始 HTTPS URL。Go 客户端适配器将这些请求发给 Cloudflare 边缘，再由边缘访问 CA 并返回 CA 的状态码、正文及 ACME 响应头。
 
 部署前需要 Node.js。在项目目录执行：
@@ -97,7 +99,7 @@ npx wrangler secret put RELAY_TOKEN --config wrangler.worker.jsonc
 部署 Pages 前，使用 Wrangler 登录 Cloudflare 并创建 Pages 项目：
 
 ```powershell
-npx wrangler pages project create acme-relay-pages --production-branch main
+npx wrangler pages project create acme-relay-pages --production-branch main --force
 npm run deploy:pages
 npx wrangler pages secret put RELAY_TOKEN --project-name acme-relay-pages
 ```
