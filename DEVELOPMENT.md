@@ -159,6 +159,7 @@ HMAC 字段要粘贴 `b64MacKey` 的值本身，不要包含字段名、引号�
 
 | 错误/现象 | 检查项 |
 | --- | --- |
+| `get directory at ... timeout awaiting response headers` | 网关目录请求等待 CA 上游响应超过了签发端 HTTP 客户端超时（常见于 Actalis 短暂变慢）。Worker 会立即返回缓存的目录并在后台刷新；若仍超时，检查签发端到 Cloudflare 边缘的网络。 |
 | HMAC `illegal base64 data at input byte 0` | SSL 页面 HMAC 栏是否误填了 KeyID、字段名、引号、`base64:` 前缀、掩码内容或经过再次编码的值；应重新复制 Google 输出的 `b64MacKey`。 |
 | `ACME_RELAY_TOKEN 未配置` | 在 SSL 证书签发页填写「网关令牌」并保存后重试；确认签发流程从该页面保存配置读取令牌。不要把 Google EAB 当作网关令牌。 |
 | relay 返回 401 | 产品页面所存令牌与 Cloudflare Worker Secret `RELAY_TOKEN` 不一致，或 Secret 尚未设置。 |

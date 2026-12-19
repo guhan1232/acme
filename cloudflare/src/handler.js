@@ -11,6 +11,12 @@ const RESERVED_PATHS = new Set(["", "healthz", "providers", "directory", "relay"
 
 const DEFAULT_CA = "le-staging";
 const MAX_DIRECTORY_BYTES = 1024 * 1024;
+const DIRECTORY_FRESH_MS = 5 * 60 * 1000;
+const DIRECTORY_STALE_MS = 60 * 60 * 1000;
+
+// In-isolate cache so directory requests do not block on slow CA upstreams.
+export const directoryCache = new Map();
+const directoryRefreshes = new Map();
 const RELAY_TOKEN_HEADER = "x-acme-relay-token";
 const TARGET_HEADER = "x-acme-target";
 const METHOD_HEADER = "x-acme-original-method";
@@ -100,7 +106,7 @@ export function isAllowedOrigin(origin, env) {
   return allowedOrigins(env).has(origin);
 }
 
-async function directoryResponse(name) {
+async function fetchUpstreamDirectory(name) {
   const directoryURL = PROVIDERS[name];
   if (!directoryURL) return new Response("Not Found", { status: 404 });
 
@@ -144,7 +150,28 @@ async function directoryResponse(name) {
     }
   }
 
+  directoryCache.set(name, { body, fetchedAt: Date.now() });
   return jsonResponse(body);
+}
+
+function directoryResponse(name, ctx) {
+  if (!PROVIDERS[name]) return new Response("Not Found", { status: 404 });
+
+  const cached = directoryCache.get(name);
+  if (cached) {
+    const age = Date.now() - cached.fetchedAt;
+    if (age < DIRECTORY_STALE_MS) {
+      if (age >= DIRECTORY_FRESH_MS && !directoryRefreshes.has(name)) {
+        const refresh = fetchUpstreamDirectory(name).finally(() => {
+          directoryRefreshes.delete(name);
+        });
+        directoryRefreshes.set(name, refresh);
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(refresh);
+      }
+      return jsonResponse(cached.body);
+    }
+  }
+  return fetchUpstreamDirectory(name);
 }
 
 export function tokenMatches(provided, expected) {
@@ -207,7 +234,7 @@ async function relayResponse(request, env) {
   });
 }
 
-export async function handleRequest(request, env, fallback) {
+export async function handleRequest(request, env, fallback, ctx) {
   const url = new URL(request.url);
 
   if (request.method === "GET" && url.pathname === "/") {
@@ -246,18 +273,18 @@ export async function handleRequest(request, env, fallback) {
     return jsonResponse({ default_ca: DEFAULT_CA, providers: paths });
   }
   if (request.method === "GET" && url.pathname === "/directory") {
-    return directoryResponse(DEFAULT_CA);
+    return directoryResponse(DEFAULT_CA, ctx);
   }
 
   const providerMatch = url.pathname.match(/^\/acme\/([a-z0-9][a-z0-9-]{0,62})\/directory$/);
   if (request.method === "GET" && providerMatch) {
-    return directoryResponse(providerMatch[1]);
+    return directoryResponse(providerMatch[1], ctx);
   }
   if (request.method === "GET" && !url.pathname.endsWith("/") &&
       url.pathname.split("/").length === 2) {
     const name = url.pathname.slice(1);
     if (!RESERVED_PATHS.has(name) && PROVIDERS[name]) {
-      return directoryResponse(name);
+      return directoryResponse(name, ctx);
     }
   }
   if (url.pathname === "/relay" && request.method === "POST") {

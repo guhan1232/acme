@@ -187,8 +187,8 @@ async function connectProxy(socket, env) {
 }
 
 export default {
-  fetch(request, env) {
-    return handleRequest(request, env);
+  fetch(request, env, ctx) {
+    return handleRequest(request, env, undefined, ctx);
   },
   connect(socket, env) {
     return connectProxy(socket, env);
