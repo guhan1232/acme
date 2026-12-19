@@ -164,7 +164,7 @@ HMAC 字段要粘贴 `b64MacKey` 的值本身，不要包含字段名、引号�
 | `ACME_RELAY_TOKEN 未配置` | 在 SSL 证书签发页填写「网关令牌」并保存后重试；确认签发流程从该页面保存配置读取令牌。不要把 Google EAB 当作网关令牌。 |
 | relay 返回 401 | 产品页面所存令牌与 Cloudflare Worker Secret `RELAY_TOKEN` 不一致，或 Secret 尚未设置。 |
 | relay 返回 403 | 请求目标 CA origin 不在 Worker 允许列表；检查 `cloudflare/src/handler.js` 的 CA provider 和 origin 限制。 |
-| `/google` 正常但 nonce 请求访问 `dv.acme-v02.api.pki.goog` 超时 | 签发 transport 没有代理整个 ACME HTTP 客户端；目录 GET 成功不等于 nonce、账户、订单请求经过 relay。 |
+| `/google` 正常但 nonce、账户或订单请求直连 CA 超时，或 DNS 报 `no such host`（如 `lookup acme-api.actalis.com ... no such host`） | 签发 transport 没有代理整个 ACME HTTP 客户端；目录 GET 成功不等于后续 ACME 请求经过 relay。将 `cloudflare.Transport` 设为 lego `Config.HTTPClient` 的 Transport，`AllowedOrigins` 按所选 CA 填（Actalis 为 `https://acme-api.actalis.com`）。lego 的 nonce HEAD 走同一 Doer，会自动经过该 Transport。 |
 | ACME API 成功但域名验证失败 | 单独检查域名 DNS、HTTP-01 的公网 80 端口或 DNS-01 的 DNS API 权限；这些挑战由 CA 对申请域名直接验证。 |
 
 ## 7. CNB 自动测试与发版
